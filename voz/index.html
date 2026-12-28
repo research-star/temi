@@ -496,15 +496,17 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)despierta(
 const AGENTE='agent_7101mayhddvkekk9hc9fah8t53t2',TX=document.getElementById('t');window.REG=[];
 const TEXTO={reposo:'Toque la pantalla para conversar',conectando:'Un momento…',escuchando:'Le escucho',hablando:'',};
 function pon(m,x){modo=m;TX.textContent=x||TEXTO[m];window.MODO=m}
+let espera=0;// mientras el robot habla no escucha, para que no se oiga a si mismo
+function oir(si){try{if(charla){charla.setMicMuted(!si);window.REG.push(['mic',si?'abierto':'cerrado'])}}catch(e){window.REG.push(['error',String(e)])}}
 async function empezar(){pon('conectando');
   try{const mic=await navigator.mediaDevices.getUserMedia({audio:true});mic.getTracks().forEach(p=>p.stop())}
   catch(_){pon('reposo','No tengo permiso para usar el micrófono');return}
   try{charla=await ElevenLabsClient.Conversation.startSession({agentId:AGENTE,connectionType:'webrtc',
-    onModeChange:({mode})=>{if(modo!=='reposo')pon(mode==='speaking'?'hablando':'escuchando')},
+    onModeChange:({mode})=>{if(modo==='reposo')return;clearTimeout(espera);if(mode==='speaking'){oir(false);pon('hablando')}else espera=setTimeout(()=>{if(charla){oir(true);pon('escuchando')}},450)},
     onMessage:m=>{window.REG.push([m.role||m.source,m.message])},
     onError:e=>{window.REG.push(['error',String(e)])},
-    onDisconnect:()=>{charla=null;pon('reposo');toque=(performance.now()-t0)/1000}});
-    if(modo==='conectando')pon('escuchando')}
+    onDisconnect:()=>{clearTimeout(espera);charla=null;pon('reposo');toque=(performance.now()-t0)/1000}});
+    if(modo==='conectando')pon('escuchando');else if(modo==='hablando')oir(false)}
   catch(e){window.REG.push(['error',String(e)]);charla=null;pon('reposo','No pude conectarme. Toque para intentar de nuevo')}}
 document.addEventListener('click',()=>{completa();despierta();
   if(modo==='conectando')return;
